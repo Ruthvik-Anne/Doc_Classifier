@@ -17,11 +17,20 @@ def test_get_category_by_extension():
 def test_organize_file_makes_destination(tmp_path, monkeypatch):
     # Prepare config to use temp directories
     cfg = Config()
-    monkeypatch.setattr(cfg, 'watch_dir', tmp_path)
-    monkeypatch.setattr(cfg, 'organized_dir', tmp_path / '_organized')
 
-    # Disable AI for speed
-    monkeypatch.setattr(cfg, 'use_ai', False)
+    # We must patch the underlying dict, not the property
+    original_get = cfg.get
+
+    def mock_get(key, default=None):
+        if key == 'watch_directory':
+            return str(tmp_path)
+        elif key == 'organized_directory':
+            return str(tmp_path / '_organized')
+        elif key == 'use_ai':
+            return False
+        return original_get(key, default)
+
+    monkeypatch.setattr(cfg, 'get', mock_get)
 
     org = SmartFileOrganizer(cfg)
 

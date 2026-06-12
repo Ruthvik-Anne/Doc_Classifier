@@ -12,7 +12,13 @@ def test_image_classifier_model_path_missing(tmp_path, monkeypatch):
     cfg = Config()
 
     # Override model path to a non-existent file
-    monkeypatch.setattr(cfg, 'get', lambda k, default=None: 'missing_model.tflite' if k == 'models.image_classifier' else default)
+    original_get = cfg.get
+    def mock_get(k, default=None):
+        if k == 'models.image_classifier':
+            return 'missing_model.tflite'
+        return original_get(k, default)
+
+    monkeypatch.setattr(cfg, 'get', mock_get)
 
     clf = ImageClassifier(cfg)
     try:
@@ -26,10 +32,25 @@ def test_document_classifier_basic(monkeypatch, tmp_path):
     cfg = Config()
 
     # Reduce model to a small one to avoid heavy downloads in CI
-    monkeypatch.setattr(cfg, 'get', lambda k, default=None: 'all-MiniLM-L6-v2' if k == 'models.sentence_encoder' else default)
+    original_get = cfg.get
+    def mock_get(k, default=None):
+        if k == 'models.sentence_encoder':
+            return 'all-MiniLM-L6-v2'
+        return original_get(k, default)
+
+    monkeypatch.setattr(cfg, 'get', mock_get)
 
     clf = DocumentClassifier(cfg)
-    clf.load_model()
+
+    # Mock extract_keywords so we don't need real KeyBERT
+    monkeypatch.setattr(clf, 'extract_text', lambda *args: 'This is a test document about finance')
+
+    # Mock keybert extraction returning valid format [(keyword, score)]
+    class MockKwModel:
+        def extract_keywords(self, *args, **kwargs):
+            return [('finance', 0.95)]
+    clf.kw_model = MockKwModel()
+    clf.model_loaded = True
 
     # Create a small text file
     text_file = tmp_path / 'sample.txt'
