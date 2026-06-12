@@ -17,11 +17,11 @@ def test_get_category_by_extension():
 def test_organize_file_makes_destination(tmp_path, monkeypatch):
     # Prepare config to use temp directories
     cfg = Config()
-    monkeypatch.setattr(cfg, 'watch_dir', tmp_path)
-    monkeypatch.setattr(cfg, 'organized_dir', tmp_path / '_organized')
+    cfg.config['watch_directory'] = str(tmp_path)
+    cfg.config['organized_directory'] = str(tmp_path / '_organized')
 
     # Disable AI for speed
-    monkeypatch.setattr(cfg, 'use_ai', False)
+    cfg.config['use_ai'] = False
 
     org = SmartFileOrganizer(cfg)
 
