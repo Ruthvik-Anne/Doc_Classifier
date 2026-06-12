@@ -45,6 +45,7 @@ class FileDatabase:
             print(f"❌ CRITICAL DATABASE ERROR: {e}")
             # If DB is corrupted, we might need to delete it,
             # but for now let's just print the error.
+            raise
 
     def insert_file(self, file_data: Dict):
         """Insert or update file record"""
