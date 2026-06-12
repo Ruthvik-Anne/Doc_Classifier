@@ -52,21 +52,6 @@ class FileDatabase:
             conn = sqlite3.connect(self.db_path)
             c = conn.cursor()
 
-            # Ensure table exists (double-check)
-            c.execute('''CREATE TABLE IF NOT EXISTS files (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                file_path TEXT UNIQUE NOT NULL,
-                original_path TEXT,
-                mime_type TEXT,
-                category TEXT,
-                ai_label TEXT,
-                confidence REAL,
-                size INTEGER,
-                created_date TEXT,
-                classified_date TEXT,
-                metadata TEXT
-            )''')
-
             c.execute('''INSERT OR REPLACE INTO files 
                          (file_path, original_path, mime_type, category, ai_label, 
                           confidence, size, created_date, classified_date, metadata)
