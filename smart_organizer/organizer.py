@@ -82,25 +82,32 @@ class SmartFileOrganizer:
             use_ai = self.config.use_ai
 
         # --- RETRY LOGIC START ---
-        # Waits up to 3 seconds for file to unlock (fix for errno=2 / PermissionError)
-        retries = 3
-        while retries > 0:
+        # Waits for file to unlock using exponential backoff (fix for errno=2 / PermissionError)
+        max_retries = 5
+        delay = 0.5  # Initial delay of 0.5 seconds
+
+        for attempt in range(max_retries):
             if not file_path.exists():
                 # File disappeared (e.g. temp file deleted by system)
                 return None
 
             try:
-                # Test if we can actually open the file
+                # 1. Test basic read access
                 with open(file_path, 'rb') as f:
                     pass
-                break  # Success! File is readable.
-            except (PermissionError, OSError):
-                time.sleep(1)  # Wait 1 second
-                retries -= 1
 
-        if retries == 0:
-            tqdm.write(f"🔒 Skipped locked file: {file_path.name}")
-            return None
+                # 2. Test write access (catches OS-level write locks on Windows)
+                if os.access(file_path, os.W_OK):
+                    with open(file_path, 'ab') as f:
+                        pass
+
+                break  # Success! File is readable and not write-locked.
+            except (PermissionError, OSError):
+                if attempt == max_retries - 1:
+                    tqdm.write(f"🔒 Skipped locked file: {file_path.name}")
+                    return None
+                time.sleep(delay)
+                delay *= 2  # Exponential backoff
         # --- RETRY LOGIC END ---
 
         # Detect file type
