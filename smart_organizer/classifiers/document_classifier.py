@@ -73,7 +73,7 @@ class DocumentClassifier(BaseClassifier):
         # Get indices of the best match
         # argmax returns flat index, we need to unravel it (or just use simple numpy logic if easier)
         # Here we iterate to find exactly which pair it was for clarity
-        best_candidate_idx, best_folder_idx = np.unravel_index(
+        _, best_folder_idx = np.unravel_index(
             torch.argmax(cosine_scores).cpu().numpy(),
             cosine_scores.shape
         )
