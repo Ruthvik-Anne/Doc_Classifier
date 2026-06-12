@@ -76,7 +76,7 @@ class SmartFileOrganizer:
 
         return {'label': 'unknown', 'confidence': 0.0}
 
-    def organize_file(self, file_path: Path, use_ai: bool = None) -> Path:
+    def organize_file(self, file_path: Path, use_ai: bool = None, skip_db: bool = False):
         """Organize a single file with Retry Logic for locked files."""
         if use_ai is None:
             use_ai = self.config.use_ai
@@ -87,6 +87,8 @@ class SmartFileOrganizer:
         while retries > 0:
             if not file_path.exists():
                 # File disappeared (e.g. temp file deleted by system)
+                if skip_db:
+                    return None, None
                 return None
 
             try:
@@ -100,6 +102,8 @@ class SmartFileOrganizer:
 
         if retries == 0:
             tqdm.write(f"🔒 Skipped locked file: {file_path.name}")
+            if skip_db:
+                return None, None
             return None
         # --- RETRY LOGIC END ---
 
@@ -141,25 +145,32 @@ class SmartFileOrganizer:
             shutil.move(str(file_path), str(dest_path))
         except OSError as e:
             tqdm.write(f"❌ Move failed for {file_path.name}: {e}")
+            if skip_db:
+                return None, None
             return None
 
         # Record in Database
-        try:
-            self.db.insert_file({
-                'file_path': dest_path,
-                'original_path': file_path,
-                'mime_type': file_info['mime_type'],
-                'category': category,
-                'ai_label': ai_result['label'],
-                'confidence': ai_result['confidence'],
-                'size': os.path.getsize(dest_path),
-                'created_date': datetime.now().isoformat(),
-                'metadata': ai_result.get('metadata', {})
-            })
-        except Exception:
-            # Don't crash organization if logging fails
-            pass
+        file_data = {
+            'file_path': dest_path,
+            'original_path': file_path,
+            'mime_type': file_info['mime_type'],
+            'category': category,
+            'ai_label': ai_result['label'],
+            'confidence': ai_result['confidence'],
+            'size': os.path.getsize(dest_path),
+            'created_date': datetime.now().isoformat(),
+            'metadata': ai_result.get('metadata', {})
+        }
 
+        if not skip_db:
+            try:
+                self.db.insert_file(file_data)
+            except Exception:
+                # Don't crash organization if logging fails
+                pass
+
+        if skip_db:
+            return dest_path, file_data
         return dest_path
 
     def organize_all(self, use_ai: bool = None):
@@ -204,17 +215,26 @@ class SmartFileOrganizer:
 
         success_count = 0
         error_count = 0
+        db_records = []
 
         for file_path in tqdm(files, desc="Organizing", unit="file"):
             try:
                 # organize_file uses self.organized_dir, which we set to match watch_dir
                 # So it will move "Downloads/file.pdf" -> "Downloads/Documents/Label/file.pdf"
-                new_path = self.organize_file(file_path, use_ai)
+                new_path, file_data = self.organize_file(file_path, use_ai, skip_db=True)
                 if new_path:
                     success_count += 1
+                    db_records.append(file_data)
             except Exception as e:
                 error_count += 1
                 tqdm.write(f"✗ Error: {file_path.name} - {e}")
+
+        # Batch insert to DB
+        if db_records:
+            try:
+                self.db.insert_files(db_records)
+            except Exception as e:
+                print(f"Failed to batch insert records to DB: {e}")
 
         # Cleanup empty folders (OPTIONAL - Be careful with in-place!)
         # self.remove_empty_folders()

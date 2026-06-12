@@ -67,8 +67,8 @@ class FileDatabase:
                 metadata TEXT
             )''')
 
-            c.execute('''INSERT OR REPLACE INTO files 
-                         (file_path, original_path, mime_type, category, ai_label, 
+            c.execute('''INSERT OR REPLACE INTO files
+                         (file_path, original_path, mime_type, category, ai_label,
                           confidence, size, created_date, classified_date, metadata)
                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
                       (
@@ -88,6 +88,56 @@ class FileDatabase:
             conn.close()
         except Exception as e:
             print(f"❌ Failed to save to DB: {e}")
+
+    def insert_files(self, file_data_list: List[Dict]):
+        """Batch insert multiple file records"""
+        if not file_data_list:
+            return
+
+        try:
+            conn = sqlite3.connect(self.db_path)
+            c = conn.cursor()
+
+            # Ensure table exists (double-check)
+            c.execute('''CREATE TABLE IF NOT EXISTS files (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                file_path TEXT UNIQUE NOT NULL,
+                original_path TEXT,
+                mime_type TEXT,
+                category TEXT,
+                ai_label TEXT,
+                confidence REAL,
+                size INTEGER,
+                created_date TEXT,
+                classified_date TEXT,
+                metadata TEXT
+            )''')
+
+            now_iso = datetime.now().isoformat()
+            data_to_insert = [
+                (
+                    str(file_data['file_path']),
+                    str(file_data.get('original_path', '')),
+                    file_data.get('mime_type', ''),
+                    file_data.get('category', ''),
+                    file_data.get('ai_label', ''),
+                    file_data.get('confidence', 0.0),
+                    file_data.get('size', 0),
+                    file_data.get('created_date', ''),
+                    now_iso,
+                    json.dumps(file_data.get('metadata', {}))
+                ) for file_data in file_data_list
+            ]
+
+            c.executemany('''INSERT OR REPLACE INTO files
+                         (file_path, original_path, mime_type, category, ai_label,
+                          confidence, size, created_date, classified_date, metadata)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''', data_to_insert)
+
+            conn.commit()
+            conn.close()
+        except Exception as e:
+            print(f"❌ Failed to batch save to DB: {e}")
 
     def get_stats(self) -> Dict:
         """Get organization statistics"""

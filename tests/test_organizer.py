@@ -17,11 +17,11 @@ def test_get_category_by_extension():
 def test_organize_file_makes_destination(tmp_path, monkeypatch):
     # Prepare config to use temp directories
     cfg = Config()
-    monkeypatch.setattr(cfg, 'watch_dir', tmp_path)
-    monkeypatch.setattr(cfg, 'organized_dir', tmp_path / '_organized')
 
-    # Disable AI for speed
-    monkeypatch.setattr(cfg, 'use_ai', False)
+    # We should patch cfg.config dictionary instead of attributes directly
+    monkeypatch.setitem(cfg.config, 'watch_directory', str(tmp_path))
+    monkeypatch.setitem(cfg.config, 'organized_directory', str(tmp_path / '_organized'))
+    monkeypatch.setitem(cfg.config, 'use_ai', False)
 
     org = SmartFileOrganizer(cfg)
 
@@ -33,6 +33,7 @@ def test_organize_file_makes_destination(tmp_path, monkeypatch):
     monkeypatch.setattr(org.detector, 'detect', lambda p: {'mime_type': 'image/jpeg'})
 
     dest = org.organize_file(src)
+    assert dest is not None
     assert dest.exists()
     assert dest.parent.name in ('Images', 'Others')
 
