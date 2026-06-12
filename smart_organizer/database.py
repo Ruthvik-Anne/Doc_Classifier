@@ -10,14 +10,14 @@ class FileDatabase:
 
     def __init__(self, db_path: Path):
         self.db_path = db_path
+        self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
         # Force initialization immediately upon creation
         self.init_database()
 
     def init_database(self):
         """Create tables if they don't exist"""
         try:
-            conn = sqlite3.connect(self.db_path)
-            c = conn.cursor()
+            c = self.conn.cursor()
 
             # Create the 'files' table
             c.execute('''CREATE TABLE IF NOT EXISTS files (
@@ -38,8 +38,7 @@ class FileDatabase:
             c.execute('''CREATE INDEX IF NOT EXISTS idx_category ON files(category)''')
             c.execute('''CREATE INDEX IF NOT EXISTS idx_ai_label ON files(ai_label)''')
 
-            conn.commit()
-            conn.close()
+            self.conn.commit()
 
         except Exception as e:
             print(f"❌ CRITICAL DATABASE ERROR: {e}")
@@ -49,23 +48,7 @@ class FileDatabase:
     def insert_file(self, file_data: Dict):
         """Insert or update file record"""
         try:
-            conn = sqlite3.connect(self.db_path)
-            c = conn.cursor()
-
-            # Ensure table exists (double-check)
-            c.execute('''CREATE TABLE IF NOT EXISTS files (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                file_path TEXT UNIQUE NOT NULL,
-                original_path TEXT,
-                mime_type TEXT,
-                category TEXT,
-                ai_label TEXT,
-                confidence REAL,
-                size INTEGER,
-                created_date TEXT,
-                classified_date TEXT,
-                metadata TEXT
-            )''')
+            c = self.conn.cursor()
 
             c.execute('''INSERT OR REPLACE INTO files 
                          (file_path, original_path, mime_type, category, ai_label, 
@@ -84,16 +67,14 @@ class FileDatabase:
                           json.dumps(file_data.get('metadata', {}))
                       ))
 
-            conn.commit()
-            conn.close()
+            self.conn.commit()
         except Exception as e:
             print(f"❌ Failed to save to DB: {e}")
 
     def get_stats(self) -> Dict:
         """Get organization statistics"""
         try:
-            conn = sqlite3.connect(self.db_path)
-            c = conn.cursor()
+            c = self.conn.cursor()
 
             c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='files'")
             if not c.fetchone():
@@ -109,8 +90,6 @@ class FileDatabase:
             result = c.fetchone()[0]
             total_size = result if result else 0
 
-            conn.close()
-
             return {
                 'total_files': total_files,
                 'categories': category_counts,
@@ -119,3 +98,14 @@ class FileDatabase:
         except Exception as e:
             print(f"Error getting stats: {e}")
             return {'total_files': 0, 'categories': {}, 'total_size_mb': 0}
+
+    def close(self):
+        """Close the database connection"""
+        if hasattr(self, 'conn') and self.conn:
+            try:
+                self.conn.close()
+            except Exception:
+                pass
+
+    def __del__(self):
+        self.close()
