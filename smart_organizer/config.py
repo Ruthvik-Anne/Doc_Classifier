@@ -15,7 +15,37 @@ class Config:
             raise FileNotFoundError(f"Config file not found: {self.config_path}")
 
         with open(self.config_path, 'r') as f:
-            return yaml.safe_load(f)
+            config = yaml.safe_load(f)
+            if not isinstance(config, dict):
+                raise ValueError("Configuration root must be a dictionary")
+            self.validate_config(config)
+            return config
+
+    def validate_config(self, config: Dict[str, Any]):
+        """Validate the loaded configuration dictionary"""
+        if 'watch_directory' in config and not isinstance(config['watch_directory'], str):
+            raise ValueError("'watch_directory' must be a string")
+        if 'organized_directory' in config and not isinstance(config['organized_directory'], str):
+            raise ValueError("'organized_directory' must be a string")
+        if 'use_ai' in config and not isinstance(config['use_ai'], bool):
+            raise ValueError("'use_ai' must be a boolean")
+        if 'confidence_threshold' in config and not isinstance(config['confidence_threshold'], (int, float)):
+            raise ValueError("'confidence_threshold' must be a number")
+
+        if 'categories' in config:
+            if not isinstance(config['categories'], dict):
+                raise ValueError("'categories' must be a dictionary")
+            for cat, exts in config['categories'].items():
+                if not isinstance(cat, str):
+                    raise ValueError(f"Category '{cat}' name must be a string")
+                if not isinstance(exts, list):
+                    raise ValueError(f"Category '{cat}' must have a list of extensions")
+                for ext in exts:
+                    if not isinstance(ext, str):
+                        raise ValueError(f"Extension '{ext}' in category '{cat}' must be a string")
+
+        if 'models' in config and not isinstance(config['models'], dict):
+            raise ValueError("'models' must be a dictionary")
 
     def get(self, key: str, default=None):
         """Get config value with dot notation (e.g., 'models.whisper')"""
