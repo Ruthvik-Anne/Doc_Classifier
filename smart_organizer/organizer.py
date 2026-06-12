@@ -156,9 +156,9 @@ class SmartFileOrganizer:
                 'created_date': datetime.now().isoformat(),
                 'metadata': ai_result.get('metadata', {})
             })
-        except Exception:
+        except Exception as e:
             # Don't crash organization if logging fails
-            pass
+            tqdm.write(f"⚠️ Failed to record {file_path.name} in database: {e}")
 
         return dest_path
 
