@@ -28,6 +28,10 @@ class SmartFileOrganizer:
         # Initialize components
         self.detector = FileDetector()
         self.db = FileDatabase(self.organized_dir / "file_index.db")
+        # Cache for existing doc folders to avoid redundant I/O
+        self._doc_folders_cache = None
+        self._doc_folders_mtime = None
+
 
         # Initialize classifiers (lazy loading)
         self.image_classifier = ImageClassifier(config)
@@ -50,7 +54,19 @@ class SmartFileOrganizer:
         doc_path = self.organized_dir / "Documents"
         if not doc_path.exists():
             return []
-        return [d.name for d in doc_path.iterdir() if d.is_dir()]
+
+        try:
+            current_mtime = doc_path.stat().st_mtime
+        except OSError:
+            return []
+
+        if self._doc_folders_cache is not None and self._doc_folders_mtime == current_mtime:
+            return self._doc_folders_cache
+
+        folders = [d.name for d in doc_path.iterdir() if d.is_dir()]
+        self._doc_folders_cache = folders
+        self._doc_folders_mtime = current_mtime
+        return folders
 
     def classify_with_ai(self, file_path: Path, file_info: dict) -> dict:
         """Route to appropriate AI classifier"""
