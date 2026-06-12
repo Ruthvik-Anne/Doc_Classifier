@@ -162,11 +162,9 @@ class SmartFileOrganizer:
 
         return dest_path
 
-    def organize_all(self, use_ai: bool = None):
-        """Organize files IN-PLACE, skipping already organized category folders."""
+    def _scan_for_files(self) -> list[Path]:
+        """Scan the watch directory for unorganized files."""
         files = []
-
-        print(f"🔍 Scanning: {self.watch_dir}")
 
         # Define the category folders we create (to skip them)
         # These are the top-level folders defined in config.yaml
@@ -196,12 +194,10 @@ class SmartFileOrganizer:
 
                 files.append(file_path)
 
-        if not files:
-            print("✨ No unorganized files found! (Or folder is empty)")
-            return
+        return files
 
-        print(f"\n📁 Found {len(files)} loose files. Organizing...\n")
-
+    def _process_files(self, files: list[Path], use_ai: bool = None) -> tuple[int, int]:
+        """Process and organize the given list of files."""
         success_count = 0
         error_count = 0
 
@@ -215,6 +211,22 @@ class SmartFileOrganizer:
             except Exception as e:
                 error_count += 1
                 tqdm.write(f"✗ Error: {file_path.name} - {e}")
+
+        return success_count, error_count
+
+    def organize_all(self, use_ai: bool = None):
+        """Organize files IN-PLACE, skipping already organized category folders."""
+        print(f"🔍 Scanning: {self.watch_dir}")
+
+        files = self._scan_for_files()
+
+        if not files:
+            print("✨ No unorganized files found! (Or folder is empty)")
+            return
+
+        print(f"\n📁 Found {len(files)} loose files. Organizing...\n")
+
+        success_count, error_count = self._process_files(files, use_ai)
 
         # Cleanup empty folders (OPTIONAL - Be careful with in-place!)
         # self.remove_empty_folders()
