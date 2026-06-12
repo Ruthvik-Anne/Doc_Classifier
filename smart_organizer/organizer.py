@@ -216,35 +216,8 @@ class SmartFileOrganizer:
                 error_count += 1
                 tqdm.write(f"✗ Error: {file_path.name} - {e}")
 
-        # Cleanup empty folders (OPTIONAL - Be careful with in-place!)
-        # self.remove_empty_folders()
-        # I disabled this by default for In-Place mode to avoid deleting user's custom empty folders.
 
         print(f"\n{'=' * 60}")
         print(f"✓ Organized: {success_count} files")
         print(f"{'=' * 60}\n")
 
-    def remove_empty_folders(self):
-        """Delete empty subfolders after files have been moved out"""
-        # Walk bottom-up so we can delete nested empty folders
-        for root, dirs, files in os.walk(self.watch_dir, topdown=False):
-            root_path = Path(root)
-
-            # Skip output dir
-            try:
-                if self.organized_dir.resolve() in root_path.resolve().parents or self.organized_dir.resolve() == root_path.resolve():
-                    continue
-            except:
-                if str(self.organized_dir) in str(root_path):
-                    continue
-
-            # Don't delete the main watch dir itself
-            if root_path.resolve() == self.watch_dir.resolve():
-                continue
-
-            # If empty, delete
-            if not any(root_path.iterdir()):
-                try:
-                    root_path.rmdir()
-                except OSError:
-                    pass
